@@ -1,0 +1,46 @@
+{
+  "name": "probloomber",
+  "private": true,
+  "packageManager": "pnpm@11.12.0",
+  "scripts": {
+    "build": "next build --webpack",
+    "dev": "next dev --webpack",
+    "start": "next start",
+    "generate": "orval --input ../backend/openapi.json --output src/api.ts --client fetch"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "latest",
+    "@radix-ui/react-slot": "latest",
+    "@radix-ui/react-tabs": "1.2.4",
+    "@tanstack/react-query": "latest",
+    "class-variance-authority": "latest",
+    "clsx": "latest",
+    "highlight.js": "latest",
+    "katex": "latest",
+    "lucide-react": "latest",
+    "next": "latest",
+    "next-themes": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "react-hook-form": "latest",
+    "react-markdown": "latest",
+    "recharts": "latest",
+    "rehype-highlight": "latest",
+    "rehype-katex": "latest",
+    "remark-gfm": "latest",
+    "remark-math": "latest",
+    "tailwind-merge": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "orval": "latest",
+    "playwright": "latest",
+    "prettier": "latest",
+    "tailwindcss": "latest",
+    "typescript": "^5.9.0"
+  }
+}

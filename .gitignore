@@ -1,0 +1,16 @@
+.idea/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+.next/
+.env
+data/
+*.tsbuildinfo
+backend/openapi.json
+*.log
+.test*/
+
+frontend/.test*
+frontend/next-env.d.ts

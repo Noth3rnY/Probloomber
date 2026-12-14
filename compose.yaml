@@ -1,0 +1,13 @@
+services:
+  backend:
+    build: ./backend
+    volumes:
+      - ./data:/srv/data
+    environment:
+      SITE_ORIGIN: ${SITE_ORIGIN:-http://localhost:3000}
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      - backend
