@@ -16,7 +16,7 @@ export function ChapterTree(props: PageProps) {
       {nodes
         .filter((node) => !node.parent)
         .map((chapter) => (
-          <Card key={chapter.id}>
+          <Card className="chapter" key={chapter.id}>
             <details open>
               <summary>{chapter.name}</summary>
               {isTeacher && (

@@ -20,10 +20,16 @@ export function AnswerReview({ answer }: { answer: api.ReviewedAnswer }) {
           text={letter(i) + ". " + snapshot.options[k]}
         />
       ))}
-      <small>学生答案</small>
-      <MarkdownContent text={formatAnswer(answer.value) || "未作答"} />
-      <small>参考答案</small>
-      <MarkdownContent text={formatAnswer(snapshot.keys)} />
+      <div className="review">
+        <section>
+          <small>学生答案</small>
+          <MarkdownContent text={formatAnswer(answer.value) || "未作答"} />
+        </section>
+        <section>
+          <small>参考答案</small>
+          <MarkdownContent text={formatAnswer(snapshot.keys)} />
+        </section>
+      </div>
       <MarkdownContent text={snapshot.explanation} />
       <MarkdownContent text={snapshot.rubric} />
       {answer.comment && <p>教师评语 · {answer.comment}</p>}

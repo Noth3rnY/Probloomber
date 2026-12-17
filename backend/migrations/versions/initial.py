@@ -1,6 +1,6 @@
 from alembic import op
 
-from db import Base
+from app.storage.models import Base
 
 revision = "0001"
 down_revision = None

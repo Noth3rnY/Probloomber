@@ -2,8 +2,10 @@
 
 from sqlalchemy.orm import Session
 
-from db import Answer, Node, Run, fields, now, rows
-from tracking import pool, progress, target_difficulty
+from app.practice.mastery import progress
+from app.practice.selection import pool, related_questions
+from app.storage.database import fields, rows
+from app.storage.models import Answer, Node, Run, now
 
 
 def practice_item(answer: Answer) -> dict:
@@ -32,26 +34,12 @@ def build_report(db: Session, run: Run) -> dict:
         recommendations = []
         if answer.score is not None and answer.score < answer.snap["points"]:
             recommendations = [
-                dict(id=q.id, text=q.body["text"], topic=db.get(Node, q.topic).name)
+                {
+                    "id": q.id,
+                    "text": q.body["text"],
+                    "topic": db.get(Node, q.topic).name,
+                }
                 for q in related_questions(answer, candidates, student)
             ]
         items.append(fields(answer) | {"recommend": recommendations})
     return report | {"items": items}
-
-
-def related_questions(answer, candidates, student):
-    topics = {answer.topic, *answer.snap["secondary"]}
-
-    def rank(question):
-        target = target_difficulty(student.states.get(question.topic))
-        return (
-            question.id in student.pending,
-            question.topic != answer.topic,
-            question.id in student.last_attempt,
-            abs(question.body["difficulty"] - target),
-        )
-
-    matches = [
-        q for q in candidates if topics.intersection([q.topic, *q.body["secondary"]])
-    ]
-    return sorted(matches, key=rank)[:3]

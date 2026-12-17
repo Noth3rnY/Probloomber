@@ -1,9 +1,14 @@
 """按角色查询可见的课程、成员和作答摘要。"""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter
 from sqlalchemy.orm import Session
 
-from db import (
+from app.api.dependencies import authenticated_user, database_session
+from app.api.responses import Dashboard
+from app.practice.grading import blank
+from app.practice.mastery import progress
+from app.storage.database import fields, rows
+from app.storage.models import (
     Answer,
     Course,
     Link,
@@ -14,19 +19,14 @@ from db import (
     Room,
     Run,
     User,
-    fields,
-    rows,
 )
-from dependencies import current_user, database_session
-from responses import Dashboard
-from tracking import blank, progress
 
 router = APIRouter()
 
 
 @router.get("/api/dashboard", operation_id="dashboard")
 def dashboard(
-    user: User = Depends(current_user), db: Session = database_session
+    user: User = authenticated_user, db: Session = database_session
 ) -> Dashboard:
     is_teacher = user.role == "教师"
     rooms = (
@@ -62,6 +62,43 @@ def dashboard(
         | {record.uid for record in runs}
         | {course.owner for course in courses}
     )
+    questions = db.query(Question).filter(Question.course.in_(course_ids)).all()
+    summaries = answer_summaries(db, runs, is_teacher)
+    return {
+        "me": fields(user, "password"),
+        "rooms": [
+            fields(record) if is_teacher else fields(record, "code") for record in rooms
+        ],
+        "courses": [fields(course) for course in courses],
+        "links": [fields(assignment) for assignment in links],
+        "members": [fields(member) for member in members],
+        "users": [
+            fields(person, "password", "login")
+            for person in db.query(User).filter(User.id.in_(users))
+        ],
+        "nodes": [
+            fields(node) for node in db.query(Node).filter(Node.course.in_(course_ids))
+        ],
+        "materials": [
+            fields(material)
+            for material in db.query(Material).filter(Material.course.in_(course_ids))
+        ]
+        if is_teacher
+        else [],
+        "questions": [
+            fields(question) if is_teacher else fields(question, "body")
+            for question in questions
+            if is_teacher or question.body["published"] and not question.off
+        ],
+        "runs": [fields(record) for record in runs],
+        "answers": summaries,
+        "errors": {}
+        if is_teacher
+        else {course: progress(db, user.id, course).errors for course in course_ids},
+    }
+
+
+def answer_summaries(db, runs, is_teacher):
     answer_rows = (
         db.query(
             Answer.id,
@@ -79,7 +116,6 @@ def dashboard(
         )
         .all()
     )
-    questions = db.query(Question).filter(Question.course.in_(course_ids)).all()
     summaries = []
     for item in answer_rows:
         info = dict(item._mapping)
@@ -87,35 +123,4 @@ def dashboard(
         if not is_teacher:
             del info["value"]
         summaries.append(info)
-    return dict(
-        me=fields(user, "password"),
-        rooms=[
-            fields(record) if is_teacher else fields(record, "code") for record in rooms
-        ],
-        courses=[fields(course) for course in courses],
-        links=[fields(assignment) for assignment in links],
-        members=[fields(member) for member in members],
-        users=[
-            fields(person, "password", "login")
-            for person in db.query(User).filter(User.id.in_(users))
-        ],
-        nodes=[
-            fields(node) for node in db.query(Node).filter(Node.course.in_(course_ids))
-        ],
-        materials=[
-            fields(material)
-            for material in db.query(Material).filter(Material.course.in_(course_ids))
-        ]
-        if is_teacher
-        else [],
-        questions=[
-            fields(question) if is_teacher else fields(question, "body")
-            for question in questions
-            if is_teacher or question.body["published"] and not question.off
-        ],
-        runs=[fields(record) for record in runs],
-        answers=summaries,
-        errors={}
-        if is_teacher
-        else {course: progress(db, user.id, course).errors for course in course_ids},
-    )
+    return summaries

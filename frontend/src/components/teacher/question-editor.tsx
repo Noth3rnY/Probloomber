@@ -1,13 +1,13 @@
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
-import { NativeSelect } from "../ui/native-select";
+import { Select } from "../ui/select";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { PageProps } from "../../lib/dashboard";
 import * as api from "../../api";
 import { useState } from "react";
 import { kinds, toggle } from "../../lib/display";
-import { Options, Upload, MarkdownContent } from "../ui";
+import { Upload, MarkdownContent } from "../ui";
 export function QuestionEditor({
   question,
   close,
@@ -84,34 +84,33 @@ export function QuestionEditor({
           保存题目
         </Button>
       </div>
-      <div className="split">
+      <div className="split editor">
         <Card className="stack">
+          <h2>题目内容</h2>
           <div className="row">
-            <NativeSelect
+            <Select
+              label="题型"
               value={content.kind}
-              onChange={(e) => {
-                const kind = e.target.value as api.QuestionContentKind;
+              options={kinds.map((id) => ({
+                id: id as api.QuestionContentKind,
+                name: id,
+              }))}
+              onChange={(kind) =>
                 updateContent({
                   kind,
                   keys: [],
                   options: kind === "判断" ? ["正确", "错误"] : ["", ""],
                   manual: kind === "简答",
-                });
-              }}
-            >
-              {kinds.map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </NativeSelect>
-            <NativeSelect
-              value={content.topic}
-              onChange={(e) =>
-                updateContent({ topic: +e.target.value, secondary: [] })
+                })
               }
-            >
-              {!topics.length && <option>请先创建知识点</option>}
-              <Options list={topics} />
-            </NativeSelect>
+            />
+            <Select
+              label="主要知识点"
+              value={content.topic}
+              placeholder="请先创建知识点"
+              options={topics}
+              onChange={(topic) => updateContent({ topic, secondary: [] })}
+            />
             {flag("published", "发布")}
           </div>
           <details>
@@ -154,13 +153,12 @@ export function QuestionEditor({
               />
             </label>
           </div>
-          <NativeSelect
-            value={content.material}
-            onChange={(e) => updateContent({ material: +e.target.value })}
-          >
-            <option value={0}>无共用材料</option>
-            <Options list={materials} />
-          </NativeSelect>
+          <Select
+            label="共用材料"
+            value={content.material ?? 0}
+            options={[{ id: 0, name: "无共用材料" }, ...materials]}
+            onChange={(material) => updateContent({ material })}
+          />
           <details>
             <summary>新增共用材料</summary>
             <Input

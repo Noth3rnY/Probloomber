@@ -41,22 +41,18 @@ export function Statistics({
   values: Record<string, string | number>;
 }) {
   return (
-    <div className="stats">
+    <div className="stats metrics">
       {Object.entries(values).map(([k, v]) => (
         <Card key={k} className="gap-1 p-4">
           <small>{k}</small>
           <strong>{String(v)}</strong>
+          {String(v).endsWith("%") && (
+            <progress aria-label={k} max={100} value={parseFloat(String(v))} />
+          )}
         </Card>
       ))}
     </div>
   );
-}
-export function Options({ list }: { list: { id: number; name: string }[] }) {
-  return list.map((x) => (
-    <option key={x.id} value={x.id}>
-      {x.name}
-    </option>
-  ));
 }
 export function Tabs({
   list,

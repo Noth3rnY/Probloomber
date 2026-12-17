@@ -3,17 +3,16 @@ import { Card } from "../ui/card";
 import { PageProps } from "../../lib/dashboard";
 import { ResourceActions } from "./resource-actions";
 import { formatPercent } from "../../lib/display";
-import { Upload } from "../ui";
-import * as api from "../../api";
+
 export function Courses(props: PageProps) {
-  const { dashboard, isTeacher, navigate, mutateAndRefresh, compact } = props;
+  const { dashboard, isTeacher, navigate, compact } = props;
   return (
     <>
       {isTeacher && !compact && (
         <ResourceActions props={props} kind="course" resource={null} />
       )}
       <div className="cards">
-        {dashboard.courses.map((course) => {
+        {dashboard.courses.map((course, index) => {
           const nodes = dashboard.nodes.filter(
               (node) => node.course === course.id && !node.off,
             ),
@@ -28,18 +27,17 @@ export function Courses(props: PageProps) {
                   masteryByTopic.set(answer.topic, answer.trace.after);
               });
           return (
-            <Card key={course.id} className="stack">
+            <Card key={course.id} className="stack course-card">
               <Button
                 variant="outline"
+                aria-label={"进入" + course.name}
                 className="h-auto overflow-hidden p-0"
                 onClick={() => navigate("课程详情", course.id)}
               >
                 {course.cover ? (
                   <img className="cover" src={course.cover} />
                 ) : (
-                  <div className="cover grid place-items-center">
-                    {course.name}
-                  </div>
+                  <div className={"cover landscape scene-" + (index % 3)} />
                 )}
               </Button>
               <h2>
@@ -57,14 +55,20 @@ export function Courses(props: PageProps) {
               </small>
               {course.intro}
               {!isTeacher && (
-                <small>
-                  覆盖 {formatPercent(masteryByTopic.size / topics.length)}
-                  　平均掌握{" "}
-                  {formatPercent(
-                    [...masteryByTopic.values()].reduce((a, b) => a + b, 0) /
-                      masteryByTopic.size,
-                  )}
-                </small>
+                <>
+                  <progress
+                    max={topics.length || 1}
+                    value={masteryByTopic.size}
+                  />
+                  <small>
+                    覆盖 {formatPercent(masteryByTopic.size / topics.length)}
+                    　平均掌握{" "}
+                    {formatPercent(
+                      [...masteryByTopic.values()].reduce((a, b) => a + b, 0) /
+                        masteryByTopic.size,
+                    )}
+                  </small>
+                </>
               )}
               <Button
                 variant="outline"
@@ -72,28 +76,6 @@ export function Courses(props: PageProps) {
               >
                 进入课程
               </Button>
-              {isTeacher && !compact && (
-                <>
-                  <ResourceActions
-                    props={props}
-                    resource={course}
-                    kind="course"
-                  />
-                  <Upload
-                    done={(cover) =>
-                      mutateAndRefresh(
-                        api.edit({
-                          type: "course",
-                          id: course.id,
-                          name: course.name,
-                          intro: course.intro,
-                          cover,
-                        }),
-                      )
-                    }
-                  />
-                </>
-              )}
             </Card>
           );
         })}

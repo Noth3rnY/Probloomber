@@ -1,3 +1,4 @@
+import { confirmAction } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { Input } from "../ui/input";
@@ -94,13 +95,14 @@ export function Quiz({
       submitting ||
       (!auto &&
         !submissionFailed &&
-        !confirm(
+        !(await confirmAction(
           "未作答 " +
             (total - answeredCount) +
             " 题，已标记 " +
             draft.flags.length +
             " 题。确认交卷？",
-        ))
+          "交卷",
+        )))
     )
       return;
     setSubmitting(true);
@@ -115,10 +117,14 @@ export function Quiz({
     }
   }
   useEffect(() => {
-    if (!time && !submitting && !submissionFailed) submitAnswers(true);
+    if (!time && !submitting && !submissionFailed) {
+      document.querySelector<HTMLDialogElement>("dialog.modal[open]")?.close();
+      submitAnswers(true);
+    }
   }, [time]);
   useEffect(() => {
     function keypress(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if (["TEXTAREA", "INPUT"].includes((e.target as HTMLElement).tagName))
         return;
       if (e.key === "ArrowLeft") goToQuestion(currentIndex - 1);
@@ -139,7 +145,7 @@ export function Quiz({
           variant="outline"
           className="desktop"
           onClick={async () => {
-            if (confirm("放弃本次练习？")) {
+            if (await confirmAction("放弃后无法继续本次练习。", "放弃", true)) {
               await mutateAndRefresh(api.dropRun(run.id));
               localStorage.removeItem(key);
               close();
@@ -174,7 +180,7 @@ export function Quiz({
             </b>
           )}
           <div className="between">
-            <small>
+            <small className="badge">
               第 {currentIndex + 1} / {total} 题　{prompt.kind} ·{" "}
               {prompt.points} 分
             </small>
@@ -185,6 +191,7 @@ export function Quiz({
               字号 {font}
             </Button>
           </div>
+          <progress aria-label="答题进度" max={total} value={answeredCount} />
           <div className="stack" style={{ fontSize: font }}>
             <MarkdownContent text={prompt.materialText} />
             <MarkdownContent text={prompt.text} />
@@ -256,7 +263,7 @@ export function Quiz({
               清空
             </Button>
             <Button
-              variant="outline"
+              variant="default"
               disabled={currentIndex === total - 1}
               onClick={() => goToQuestion(currentIndex + 1)}
             >

@@ -1,4 +1,3 @@
-import hashlib
 import os
 from urllib.parse import urlsplit
 
@@ -11,21 +10,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from db import (
-    DB,
-    Token,
-    User,
-    now,
-)
-
-
-def require(ok, msg="无权操作", status=403):
-    if not ok:
-        raise HTTPException(status, msg)
-
-
-def digest(value):
-    return hashlib.sha256(value.encode()).hexdigest()
+from app.accounts import digest
+from app.errors import require
+from app.storage.database import DB
+from app.storage.models import Token, User, now
 
 
 def session(request: Request):
@@ -56,12 +44,12 @@ def current_user(request: Request, db: Session = database_session):
     return db.get(User, token.uid)
 
 
-def require_teacher(user=Depends(current_user)):
+authenticated_user = Depends(current_user)
+
+
+def require_teacher(user=authenticated_user):
     require(user.role == "教师")
     return user
 
 
-def owned_record(db, model, id, user):
-    record = db.get(model, id)
-    require(record and record.owner == user.id)
-    return record
+teacher_user = Depends(require_teacher)

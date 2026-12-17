@@ -1,6 +1,7 @@
 from alembic import context
 
-from db import Base, engine
+from app.storage.database import engine
+from app.storage.models import Base
 
 with engine.connect() as conn:
     context.configure(connection=conn, target_metadata=Base.metadata)

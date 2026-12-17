@@ -15,9 +15,10 @@ export function MistakeList({
     (questionId) => showMastered || dashboard.errors[course.id][questionId] < 2,
   );
   return (
-    <Card>
+    <Card className="records">
       <div className="between">
-        <label>
+        <h2>错题 · {entries.length}</h2>
+        <label className="grow">
           <input
             type="checkbox"
             checked={showMastered}
@@ -25,14 +26,11 @@ export function MistakeList({
           />
           包括已掌握
         </label>
-        <Button
-          variant="outline"
-          onClick={() => navigate("开始练习", course.id, -1)}
-        >
+        <Button onClick={() => navigate("开始练习", course.id, -1)}>
           错题重练
         </Button>
       </div>
-      {!entries.length && "暂无错题"}
+      {!entries.length && <p className="empty">暂无错题</p>}
       {entries.map((questionId) => {
         const answer = dashboard.answers
             .filter(
@@ -45,9 +43,13 @@ export function MistakeList({
           status = dashboard.errors[course.id][questionId];
         return (
           <div className="line between" key={questionId}>
-            {dashboard.nodes.find((n) => n.id === answer.topic)?.name} ·{" "}
-            {answer.kind} #{questionId} ·{" "}
-            {["待复习", "巩固中", "已掌握"][status]}
+            <b className="grow">
+              {dashboard.nodes.find((n) => n.id === answer.topic)?.name} ·{" "}
+              {answer.kind} #{questionId} ·{" "}
+              <span className={status === 2 ? "good" : "chip"}>
+                {["待复习", "巩固中", "已掌握"][status]}
+              </span>
+            </b>
             <Button variant="outline" onClick={() => openRun(answer.run)}>
               查看原题与解析
             </Button>

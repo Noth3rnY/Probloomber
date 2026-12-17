@@ -2,20 +2,28 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-import dependencies
 import main
-from db import Answer, Base, Question, rows
-from tracking import grade, update
+from app.api import dependencies
+from app.practice.grading import grade
+from app.practice.mastery import update
+from app.storage.database import rows
+from app.storage.models import Answer, Base, Question
 
 
 def test_bkt():
     assert update(0.5, 0.8)["after"] == pytest.approx(0.70909, abs=0.00001)
     assert update(0.5, 0, True)["after"] == pytest.approx(1 / 9)
     assert (
-        grade(dict(keys=["0", "2"], points=10, kind="多选", manual=False), ["2"]) == 5
+        grade(
+            {"keys": ["0", "2"], "points": 10, "kind": "多选", "manual": False}, ["2"]
+        )
+        == 5
     )
     assert (
-        grade(dict(keys=["0", "2"], points=10, kind="多选", manual=False), ["2", "1"])
+        grade(
+            {"keys": ["0", "2"], "points": 10, "kind": "多选", "manual": False},
+            ["2", "1"],
+        )
         == 0
     )
 
@@ -90,6 +98,13 @@ def test_submission_access_and_delayed_grading(database):
         assert "body" not in dashboard["questions"][0]
         assert "code" not in dashboard["rooms"][0]
         assert "password" not in dashboard["me"]
+        invalid = student.post(
+            f"/api/run/{run}/submit",
+            json={"answers": {str(item["id"]): ["42", "extra"]}},
+        )
+        assert invalid.status_code == 400
+        assert invalid.json() == {"detail": "答案数量错误"}
+        assert student.get(f"/api/run/{run}").json()["status"] == "active"
         post(student, f"run/{run}/submit", answers={str(item["id"]): ["42"]})
         post(student, f"run/{run}/submit", answers={})
     assert student.post("/api/rate/1", json={"score": 10}).status_code == 403
@@ -123,6 +138,15 @@ def test_bank_preview_and_confirm(database):
             keys=["42"],
             rubric="乘法",
         )
+    invalid = teacher.post(
+        "/api/import/1?confirm=true",
+        files={
+            "file": ("bad.json", b'[{"chapter":"new","topic":"test","text":"?"},null]')
+        },
+    )
+    assert invalid.status_code == 200
+    assert len(invalid.json()["errors"]) == 2
+    assert len(teacher.get("/api/dashboard").json()["nodes"]) == 2
     for fmt in ["zip", "xlsx"]:
         data = teacher.get(f"/api/export/1?format={fmt}").content
         for confirm in ["false", "true"]:
@@ -138,10 +162,12 @@ def test_bank_preview_and_confirm(database):
 
 
 def test_sampling_and_snapshot(database):
-    from bank import QuestionInput
-    from db import Node, add
-    from routes.practice import Plan
-    from tracking import choose, finish, progress, start
+    from app.practice.mastery import progress
+    from app.practice.runs import finish, start
+    from app.practice.selection import Plan, choose
+    from app.questions.authoring import QuestionInput
+    from app.storage.database import add
+    from app.storage.models import Node
 
     with database.begin() as db:
         chapter = add(db, Node, name="章节", course=1)
@@ -165,15 +191,16 @@ def test_sampling_and_snapshot(database):
         chosen[0].body = {**chosen[0].body, "text": "修改后"}
         finish(db, run, {}, 20)
         assert rows(db, Answer, run=run.id)[0].snap["text"] != "修改后"
-        states, last, errors, _, _ = progress(db, 1, 1)
+        states, _, errors, _, _ = progress(db, 1, 1)
         assert len(errors) == 10 and all(p < 0.2 for p, _ in states.values())
         plan.mode = "错题"
         assert {q.id for q in choose(db, 1, 1, plan)} == set(errors)
 
 
 def test_demo_questions(database):
-    from db import Course, Node, add
-    from seed import english, python_bank, structures
+    from app.storage.database import add
+    from app.storage.models import Course, Node
+    from demo.questions import english, python_bank, structures
 
     with database.begin() as db:
         for generate, count in [(structures, 200), (python_bank, 100), (english, 100)]:
@@ -197,7 +224,7 @@ def test_demo_questions(database):
 
 def test_session_committed_before_login_response(database):
     """收到会话 Cookie 时，另一个数据库连接必须已经能读取会话。"""
-    from db import Token
+    from app.storage.models import Token
 
     async def observe_response(scope, receive, send):
         async def check_session(message):

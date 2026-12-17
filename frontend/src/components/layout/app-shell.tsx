@@ -1,6 +1,7 @@
+import { notice } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
-import { NativeSelect } from "../ui/native-select";
+import { Select } from "../ui/select";
 import { useQuery } from "@tanstack/react-query";
 import * as api from "../../api";
 import { unwrap, PageProps } from "../../lib/dashboard";
@@ -21,8 +22,10 @@ import {
 } from "lucide-react";
 import { PracticeSession } from "../practice/session";
 import { Logo, Theme } from "./identity";
-import { Options, Tabs } from "../ui";
+import { Tabs } from "../ui";
 import { SettingsPage } from "../account/settings";
+import { ResourceActions } from "../courses/resource-actions";
+import { Upload } from "../ui";
 import { Classrooms } from "../courses/classrooms";
 import { Courses } from "../courses/courses";
 import { Home } from "../home";
@@ -64,7 +67,8 @@ export function AppShell() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const [page, setPage] = useState("首页"),
+  const [roomId, setRoomId] = useState(0),
+    [page, setPage] = useState("首页"),
     [courseId, setCourseId] = useState(0),
     [runId, setRunId] = useState(0),
     [topic, setTopic] = useState(0),
@@ -72,7 +76,7 @@ export function AppShell() {
     [tab, setTab] = useState("课程概览");
   useEffect(() => {
     function handle(e: PromiseRejectionEvent) {
-      alert(String(e.reason));
+      notice(String(e.reason));
       e.preventDefault();
     }
     window.addEventListener("unhandledrejection", handle);
@@ -92,6 +96,24 @@ export function AppShell() {
       setRunId(current.id);
       setCourseId(current.course);
     }
+  }, [dashboard?.me.id]);
+  useEffect(() => {
+    if (!dashboard) return;
+    function readRoom() {
+      const match = location.hash.match(/^#classrooms(?:\/(\d+))?$/);
+      if (!match) {
+        if (!location.hash)
+          setPage((current) => (current === "我的班级" ? "首页" : current));
+        return;
+      }
+      setPage("我的班级");
+      setRoomId(Number(match[1]) || 0);
+      setMenuOpen(false);
+      window.scrollTo(0, 0);
+    }
+    readRoom();
+    window.addEventListener("hashchange", readRoom);
+    return () => window.removeEventListener("hashchange", readRoom);
   }, [dashboard?.me.id]);
   if (dashboardQuery.error)
     return (
@@ -113,6 +135,14 @@ export function AppShell() {
     courses.find((x) => !x.off) ||
     courses[0];
   function navigate(destination: string, id = course?.id, selectedTopic = 0) {
+    if (destination === "我的班级") location.hash = "classrooms";
+    else if (location.hash.startsWith("#classrooms"))
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + location.search,
+      );
+    setRoomId(0);
     setPage(destination);
     setCourseId(id || 0);
     setTopic(selectedTopic);
@@ -159,7 +189,7 @@ export function AppShell() {
   const detail = page === "课程详情";
   return (
     <>
-      <header>
+      <header className="topbar">
         <Button
           variant="ghost"
           size="icon"
@@ -169,16 +199,22 @@ export function AppShell() {
           <PanelLeft size={19} />
         </Button>
         <Logo />
-        <span className="desktop muted">/　{title}</span>
+        <span className="role desktop">{me.role}端</span>
         <div className="grow" />
         <div className="desktop">
           <Theme />
         </div>
-        <Button variant="ghost" onClick={() => navigate("个人设置")}>
+        <Button
+          variant="ghost"
+          aria-label={me.name + "的个人设置"}
+          onClick={() => navigate("个人设置")}
+        >
           {me.avatar ? (
             <img className="size-7 rounded-full" src={me.avatar} />
-          ) : null}
-          {me.name}
+          ) : (
+            <span className="avatar">{me.name.slice(0, 1)}</span>
+          )}
+          <span className="desktop truncate max-w-32">{me.name}</span>
         </Button>
         <Button
           variant="ghost"
@@ -192,22 +228,20 @@ export function AppShell() {
           <LogOut size={16} />
         </Button>
       </header>
-      <main
-        style={
-          open && window.innerWidth > 800 ? { gridTemplateColumns: "1fr" } : {}
-        }
-      >
-        <nav
-          className={open ? (window.innerWidth > 800 ? "hidden" : "open") : ""}
-        >
+      <main className={open ? "workspace toggled" : "workspace"}>
+        <nav>
+          <small>{isTeacher ? "教学工作台" : "学习空间"}</small>
           {menu.map(({ label, icon: Icon }) => {
+            const active =
+              page === label ||
+              (detail && label === (isTeacher ? "课程管理" : "我的课程"));
             return (
               <Button
-                variant={page === label ? "secondary" : "ghost"}
+                variant={active ? "secondary" : "ghost"}
                 key={label}
                 onClick={() => navigate(label)}
                 className="w-full justify-start"
-                aria-current={page === label ? "page" : undefined}
+                aria-current={active ? "page" : undefined}
               >
                 <Icon size={18} />
                 {label === "首页"
@@ -226,25 +260,31 @@ export function AppShell() {
             收起
           </Button>
         </nav>
-        <div className="stack" key={page + ":" + course?.id}>
-          <div className="between">
-            <h1>{detail ? course.name : title}</h1>
-            {!["我的班级", "个人设置", "我的课程", "课程管理"].includes(page) &&
-              courses.length > 0 && (
-                <NativeSelect
-                  value={course.id}
-                  onChange={(e) => navigate(page, +e.target.value)}
-                >
-                  <Options list={courses} />
-                </NativeSelect>
-              )}
-          </div>
-          <PageContent
-            {...pageProps}
-            page={page}
-            tab={tab}
-            setTab={setTab}
-          />{" "}
+        <div className="stack page" key={page + ":" + course?.id}>
+          {page === "我的班级" ? (
+            <Classrooms {...pageProps} roomId={roomId} />
+          ) : (
+            <>
+              <div className="between heading">
+                <h1>{detail && course ? course.name : title}</h1>
+                {!["个人设置", "我的课程", "课程管理"].includes(page) &&
+                  courses.length > 0 && (
+                    <Select
+                      label="选择课程"
+                      value={course.id}
+                      options={courses}
+                      onChange={(id) => navigate(page, id)}
+                    />
+                  )}
+              </div>
+              <PageContent
+                {...pageProps}
+                page={page}
+                tab={tab}
+                setTab={setTab}
+              />
+            </>
+          )}
         </div>
       </main>
     </>
@@ -261,8 +301,6 @@ function PageContent(
   switch (page) {
     case "个人设置":
       return <SettingsPage {...props} />;
-    case "我的班级":
-      return <Classrooms {...props} />;
     case "课程管理":
     case "我的课程":
       return <Courses {...props} />;
@@ -297,12 +335,12 @@ function CourseContent(pageProps: PageProps & { section: string }) {
       return (
         <>
           {" "}
-          <Card className="stack">
+          <Card className="stack course-intro">
             <h2>
               {course.name} ·{" "}
               {dashboard.users.find((x) => x.id === course.owner)?.name}
             </h2>
-            {course.intro}
+            <p>{course.intro}</p>
             <small>
               {rooms
                 .filter((r) =>
@@ -319,6 +357,33 @@ function CourseContent(pageProps: PageProps & { section: string }) {
               {isTeacher ? "管理题库" : "开始练习"}
             </Button>
           </Card>
+          {isTeacher && (
+            <Card>
+              <details>
+                <summary>课程设置</summary>
+                <div className="between">
+                  <ResourceActions
+                    props={pageProps}
+                    resource={course}
+                    kind="course"
+                  />
+                  <Upload
+                    done={(cover) =>
+                      pageProps.mutateAndRefresh(
+                        api.edit({
+                          type: "course",
+                          id: course.id,
+                          name: course.name,
+                          intro: course.intro,
+                          cover,
+                        }),
+                      )
+                    }
+                  />
+                </div>
+              </details>
+            </Card>
+          )}
           <Analytics {...pageProps} compact />
         </>
       );

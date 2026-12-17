@@ -32,13 +32,18 @@ const { chromium } = require("playwright");
     if (await page.getByText("已有进行中的练习").count())
       throw Error("存在未完成的练习，请保留并先完成该练习");
     await click("单选");
-    await page.locator("main select").nth(2).selectOption("1");
+    await page.getByRole("combobox", { name: "题量" }).click();
+    await page.getByRole("option", { name: "1 道", exact: true }).click();
     await click("开始智能练习");
     await page.locator(".choice").first().click();
     await page.reload();
     await page.locator(".choice[aria-pressed=true]").waitFor();
     console.log("draft restored");
     await click("交卷");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "交卷" })
+      .click();
     await page.getByText("继续下一题").waitFor();
     console.log((await page.locator("body").innerText()).slice(0, 240));
     await click("返回");

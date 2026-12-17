@@ -2,6 +2,8 @@
 
 from typing import Literal, NotRequired, TypedDict
 
+from app.practice.mastery import MasteryTrace
+
 
 class Person(TypedDict):
     id: int
@@ -101,16 +103,6 @@ class PracticeRun(RunInfo):
     end: int | None
     updated: int | None
     status: str
-
-
-class MasteryTrace(TypedDict):
-    before: float
-    correct: float
-    wrong: float
-    rate: float
-    posterior: float
-    after: float
-    empty: bool
 
 
 class AnswerSummary(TypedDict):

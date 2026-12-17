@@ -14,13 +14,14 @@ export function PracticeHistory({
     .sort((a, b) => b.end - a.end)
     .slice(0, limit);
   return (
-    <Card>
-      {!recent.length && "暂无练习记录"}
-      {recent.map((run) => {
+    <Card className="records">
+      {!recent.length && <p className="empty">暂无练习记录</p>}
+      {recent.map((run, index) => {
         const attempts = dashboard.answers.filter((x) => x.run === run.id);
         return (
           <div className="between line" key={run.id}>
-            <b>
+            <span className="serial">{String(index + 1).padStart(2, "0")}</span>
+            <b className="grow">
               {dashboard.users.find((u) => u.id === run.uid)?.name} · {run.mode}
               练习
             </b>

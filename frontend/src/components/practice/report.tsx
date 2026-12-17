@@ -93,7 +93,7 @@ export function Report({
           {run.deadline && run.end > run.deadline ? "超时提交" : ""}
         </small>
       </header>
-      <div className="stack max-w-5xl mx-auto p-5">
+      <div className="stack report max-w-5xl mx-auto p-5">
         <Statistics
           values={{
             [count("待批改") ? "已评得分" : "总成绩"]:
@@ -192,7 +192,12 @@ export function Report({
             <Card className="stack" key={answer.id}>
               <div className="between">
                 <h2>
-                  {i + 1}. {snapshot.kind} · {status(answer)}
+                  {i + 1}. {snapshot.kind}{" "}
+                  <span
+                    className={status(answer) === "正确" ? "badge" : "chip"}
+                  >
+                    {status(answer)}
+                  </span>
                 </h2>
                 {answer.score ?? "—"} / {snapshot.points}
               </div>

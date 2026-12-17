@@ -1,15 +1,17 @@
+import { useId } from "react";
+import { ChartSpline, Focus } from "lucide-react";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
-import { NativeSelect } from "../ui/native-select";
+import { Select } from "../ui/select";
 import { summarize, average, day } from "./statistics";
 import {
   ResponsiveContainer,
-  LineChart,
+  AreaChart,
   CartesianGrid,
   XAxis,
   YAxis,
   Tooltip,
-  Line,
+  Area,
   PieChart,
   Pie,
   BarChart,
@@ -18,7 +20,7 @@ import {
 import { PageProps } from "../../lib/dashboard";
 import { useState } from "react";
 
-import { Options, Statistics } from "../ui";
+import { Statistics } from "../ui";
 import { formatPercent, formatTime, levels, level } from "../../lib/display";
 import { PracticeHistory } from "../practice/history";
 const colors = [
@@ -36,32 +38,51 @@ export function Trend({
   data: { name: string; 百分比: number }[];
   title: string;
 }) {
+  const gradient = useId();
   return (
-    <Card>
-      <h2>{title}</h2>
-      <ResponsiveContainer width="100%" height={205}>
-        <LineChart data={data} margin={{ top: 20, right: 14, left: -22 }}>
-          <CartesianGrid stroke="var(--border)" vertical={false} />
-          <XAxis
-            stroke="var(--muted-foreground)"
-            dataKey="name"
-            fontSize={11}
-          />
-          <YAxis
-            stroke="var(--muted-foreground)"
-            domain={[0, 100]}
-            fontSize={11}
-          />
-          <Tooltip contentStyle={{ background: "var(--popover)" }} />
-          <Line
-            dataKey="百分比"
-            stroke="var(--primary)"
-            strokeWidth={2}
-            dot={data.length < 20}
-            type="monotone"
-          />
-        </LineChart>
-      </ResponsiveContainer>
+    <Card className="trend">
+      <h2>
+        <ChartSpline />
+        {title}
+      </h2>
+      {!data.length ? (
+        <p className="empty">暂无趋势数据</p>
+      ) : (
+        <ResponsiveContainer width="100%" height={205}>
+          <AreaChart data={data} margin={{ top: 20, right: 14, left: -22 }}>
+            <defs>
+              <linearGradient id={gradient} x2="0" y2="1">
+                <stop stopColor="var(--primary)" stopOpacity=".24" />
+                <stop offset="1" stopColor="var(--primary)" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              strokeDasharray="4 4"
+              stroke="var(--border)"
+              vertical={false}
+            />
+            <XAxis
+              stroke="var(--muted-foreground)"
+              dataKey="name"
+              fontSize={11}
+            />
+            <YAxis
+              stroke="var(--muted-foreground)"
+              domain={[0, 100]}
+              fontSize={11}
+            />
+            <Tooltip contentStyle={{ background: "var(--popover)" }} />
+            <Area
+              dataKey="百分比"
+              stroke="var(--primary)"
+              fill={`url(#${gradient})`}
+              strokeWidth={2.5}
+              dot={data.length < 20}
+              type="monotone"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      )}
     </Card>
   );
 }
@@ -93,35 +114,35 @@ export function Analytics(props: PageProps) {
   return (
     <>
       {!compact && (
-        <div className="row">
+        <div className="row filters">
           {isTeacher && (
             <>
-              <NativeSelect
+              <Select
+                label="班级"
                 value={room}
-                onChange={(e) => {
-                  setRoom(+e.target.value);
+                options={[{ id: 0, name: "全部班级" }, ...rooms]}
+                onChange={(v) => {
+                  setRoom(v);
                   setStudent(0);
                 }}
-              >
-                <option value={0}>全部班级</option>
-                <Options list={rooms} />
-              </NativeSelect>
-              <NativeSelect
+              />
+              <Select
+                label="学生"
                 value={uid}
-                onChange={(e) => setStudent(+e.target.value)}
-              >
-                <option value={0}>全部学生</option>
-                <Options list={users} />
-              </NativeSelect>
+                options={[{ id: 0, name: "全部学生" }, ...users]}
+                onChange={setStudent}
+              />
             </>
           )}
-          <NativeSelect value={days} onChange={(e) => setDays(+e.target.value)}>
-            {[7, 30, 90, 0].map((i) => (
-              <option key={i} value={i}>
-                {i ? "最近 " + i + " 天" : "全部时间"}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select
+            label="时间范围"
+            value={days}
+            options={[7, 30, 90, 0].map((id) => ({
+              id,
+              name: id ? "最近 " + id + " 天" : "全部时间",
+            }))}
+            onChange={setDays}
+          />
           <small>时间范围用于练习统计，掌握状态取最近一次有效观测。</small>
         </div>
       )}
@@ -170,13 +191,19 @@ export function Analytics(props: PageProps) {
           data={trend}
           title={"练习正确率" + (compact ? " · 近 30 天" : "")}
         />
-        <Card>
-          <h2>薄弱知识点</h2>
-          {!weakTopics.length && <small>暂无低于 70% 的已练习知识点</small>}
+        <Card className="weak">
+          <h2>
+            <Focus />
+            薄弱知识点
+          </h2>
+          {!weakTopics.length && (
+            <p className="empty">暂无低于 70% 的已练习知识点</p>
+          )}
           {weakTopics.slice(0, compact ? 4 : undefined).map((n) => (
             <div key={n.id} className="line between">
               <div>
-                {n.name}　{formatPercent(n.mastery)}
+                <b>{n.name}</b>　
+                <span className="chip">{formatPercent(n.mastery)}</span>
                 <br />
                 <small>
                   {n.attemptCount} 次 · {formatTime(n.last)}
@@ -308,12 +335,12 @@ export function Analytics(props: PageProps) {
           </Card>
           {(!isTeacher || uid !== 0) && (
             <>
-              <NativeSelect
+              <Select
+                label="知识点"
                 value={topic}
-                onChange={(e) => setTopic(+e.target.value)}
-              >
-                <Options list={nodes} />
-              </NativeSelect>
+                options={nodes}
+                onChange={setTopic}
+              />
               <Trend
                 data={answers
                   .filter((a) => a.topic === topic)

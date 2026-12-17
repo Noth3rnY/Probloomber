@@ -15,7 +15,7 @@ export function ScoreForm({
   const [score, setScore] = useState(answer.score ?? ""),
     [comment, setComment] = useState(answer.comment || "");
   return (
-    <div className="stack">
+    <div className="stack scoring">
       <label>
         评分（满分 {answer.snap.points}）
         <Input

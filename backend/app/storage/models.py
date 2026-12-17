@@ -1,38 +1,8 @@
-import os
 import time
-from pathlib import Path
 
-from sqlalchemy import (
-    JSON,
-    Boolean,
-    Column,
-    Float,
-    Index,
-    Integer,
-    String,
-    create_engine,
-    event,
-    text,
-)
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy import JSON, Boolean, Column, Float, Index, Integer, String, text
+from sqlalchemy.orm import declarative_base
 
-root = Path(
-    os.getenv("DATA_DIR", Path(__file__).resolve().parents[1] / "data")
-).resolve()
-uploads = root / "uploads"
-uploads.mkdir(parents=True, exist_ok=True)
-engine = create_engine(
-    f"sqlite:///{root.as_posix()}/probloomber.db",
-    connect_args={"check_same_thread": False, "timeout": 30},
-)
-
-
-@event.listens_for(engine, "connect")
-def connect(conn, _):
-    conn.execute("pragma journal_mode=WAL")
-
-
-DB = sessionmaker(engine, expire_on_commit=False)
 Base = declarative_base()
 
 
@@ -159,22 +129,3 @@ class Mark(Base):
     uid = Column(Integer, primary_key=True)
     qid = Column(Integer, primary_key=True)
     at = Column(Integer)
-
-
-def fields(obj, *omit):
-    return {
-        c.name: getattr(obj, c.name)
-        for c in obj.__table__.columns
-        if c.name not in omit
-    }
-
-
-def rows(db, cls, **kw):
-    return db.query(cls).filter_by(**kw).all()
-
-
-def add(db, cls, **kw):
-    record = cls(**kw)
-    db.add(record)
-    db.flush()
-    return record

@@ -1,3 +1,4 @@
+import { ClipboardCheck } from "lucide-react";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { PageProps, unwrap } from "../../lib/dashboard";
@@ -40,36 +41,54 @@ export function Grading({ dashboard, course, refresh }: PageProps) {
   }
   return (
     <>
-      <Tabs list={["按学生", "按题目"]} value={tab} set={setTab} />
-      <label>
-        <input
-          type="checkbox"
-          checked={showGraded}
-          onChange={() => setShowGraded(!showGraded)}
-        />
-        包括已批改
-      </label>
-      <div className="split">
-        <Card className="max-h-[72vh] overflow-auto">
-          {!queue.length && "暂无待批改题目"}
-          {queue.map((summary) => {
-            const run = runs.get(summary.run)!;
-            return (
-              <Button
-                variant={id === summary.id ? "secondary" : "outline"}
-                className="mb-2 block h-auto w-full whitespace-normal py-2"
-                key={summary.id}
-                onClick={() => open(summary)}
-              >
-                {dashboard.users.find((u) => u.id === run.uid)?.name} ·{" "}
-                {summary.kind} #{summary.qid} · {summary.score ?? "待批改"}
-                <br />
-                <small>{formatTime(run.end)}</small>
-              </Button>
-            );
-          })}
+      <div className="between">
+        <Tabs list={["按学生", "按题目"]} value={tab} set={setTab} />
+        <label>
+          <input
+            type="checkbox"
+            checked={showGraded}
+            onChange={() => setShowGraded(!showGraded)}
+          />
+          包括已批改
+        </label>
+      </div>
+      <div className="split grading">
+        <Card className="queue">
+          <h2>
+            批改列表 <span className="badge">{queue.length}</span>
+          </h2>
+          <div className="queue-scroll">
+            {!queue.length && "暂无待批改题目"}
+            {queue.map((summary) => {
+              const run = runs.get(summary.run)!;
+              return (
+                <Button
+                  variant={id === summary.id ? "secondary" : "ghost"}
+                  aria-pressed={id === summary.id}
+                  className="queue-item"
+                  key={summary.id}
+                  onClick={() => open(summary)}
+                >
+                  <span className="between">
+                    <b>{dashboard.users.find((u) => u.id === run.uid)?.name}</b>
+                    <span className={summary.score == null ? "chip" : "badge"}>
+                      {summary.score == null ? "待批改" : summary.score + " 分"}
+                    </span>
+                  </span>
+                  <small>
+                    {summary.kind} #{summary.qid} · {formatTime(run.end)}
+                  </small>
+                </Button>
+              );
+            })}
+          </div>
         </Card>
-        {selectedAnswer && (
+        {!selectedAnswer ? (
+          <Card className="empty desktop">
+            <ClipboardCheck size={38} />
+            {queue.length ? "选择一份作答查看详情" : "暂无待批改题目"}
+          </Card>
+        ) : (
           <Card className="stack">
             <AnswerReview answer={selectedAnswer} />
             <ScoreForm
