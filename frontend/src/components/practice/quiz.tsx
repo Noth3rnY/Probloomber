@@ -1,12 +1,21 @@
+import {
+  ArrowLeft,
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Clock3,
+  Eraser,
+  LayoutGrid,
+  X,
+} from "lucide-react";
 import { confirmAction } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
-import { Input } from "../ui/input";
-import { Textarea } from "../ui/textarea";
+import { AnswerFields, optionValues } from "./answer-fields";
 import { PageProps } from "../../lib/dashboard";
 import * as api from "../../api";
 import { useState, useRef, useEffect } from "react";
-import { toggle, letter } from "../../lib/display";
+import { toggle } from "../../lib/display";
 import { MarkdownContent } from "../ui";
 interface Draft {
   i: number;
@@ -32,6 +41,7 @@ function useRemainingSeconds(run: api.ActivePractice) {
   return time;
 }
 export function Quiz({
+  course,
   run,
   close,
   reload,
@@ -50,9 +60,9 @@ export function Quiz({
         flags: [],
       },
   );
+  const sheet = useRef<HTMLDialogElement>(null);
+  const exitDialog = useRef<HTMLDialogElement>(null);
   const [saved, setSaved] = useState(true),
-    [drawer, setDrawerOpen] = useState(false),
-    [font, setFontSize] = useState(17),
     [submitting, setSubmitting] = useState(false),
     [submissionFailed, setSubmissionFailed] = useState(false);
   const time = useRemainingSeconds(run);
@@ -78,15 +88,10 @@ export function Quiz({
   function updateAnswer(values: string[]) {
     if (!locked) saveDraft({ v: { ...draft.v, [item.id]: values } });
   }
-  function selectOption(k: number) {
-    updateAnswer(
-      prompt.kind === "多选" ? toggle(currentAnswer, String(k)) : [String(k)],
-    );
-  }
   function goToQuestion(j: number) {
     if (j >= 0 && j < total) {
       saveDraft({ i: j });
-      setDrawerOpen(false);
+      sheet.current?.close();
       window.scrollTo(0, 0);
     }
   }
@@ -124,190 +129,276 @@ export function Quiz({
   }, [time]);
   useEffect(() => {
     function keypress(e: KeyboardEvent) {
-      if (document.querySelector("dialog[open]")) return;
+      if (
+        e.defaultPrevented ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
       if (["TEXTAREA", "INPUT"].includes((e.target as HTMLElement).tagName))
         return;
       if (e.key === "ArrowLeft") goToQuestion(currentIndex - 1);
       if (e.key === "ArrowRight") goToQuestion(currentIndex + 1);
       if (prompt.order[+e.key - 1] != null)
-        selectOption(prompt.order[+e.key - 1]);
+        updateAnswer(
+          optionValues(prompt.kind, currentAnswer, prompt.order[+e.key - 1]),
+        );
     }
     window.addEventListener("keydown", keypress);
     return () => window.removeEventListener("keydown", keypress);
   });
+
+  const marked = draft.flags.includes(currentIndex);
+  const last = currentIndex === total - 1;
+  const submitLabel = submitting
+    ? "提交中…"
+    : submissionFailed
+      ? "重新提交"
+      : "交卷";
+  const answerSheet = (
+    <div className="stack">
+      <div className="between">
+        <h2>答题卡</h2>
+        <span className="text-sm tabular-nums text-muted-foreground">
+          已答 {answeredCount} / {total}
+        </span>
+      </div>
+      <progress aria-label="答题进度" value={answeredCount} max={total} />
+      <div className="flex items-center justify-between gap-1 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1">
+          <span className="size-3 rounded-sm bg-primary" />
+          已答
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="size-3 rounded-sm border border-muted-foreground" />
+          未答 {total - answeredCount}
+        </span>
+        <span className="flex items-center gap-1">
+          <Bookmark size={13} className="fill-amber-500 text-amber-500" />
+          标记 {draft.flags.length}
+        </span>
+      </div>
+      <div className="grid grid-cols-5 gap-2">
+        {run.items.map((x, j) => {
+          const done = answered(x),
+            flagged = draft.flags.includes(j);
+          return (
+            <Button
+              key={x.id}
+              variant={done ? "default" : "outline"}
+              aria-label={
+                "第 " +
+                (j + 1) +
+                " 题，" +
+                (done ? "已答" : "未答") +
+                (flagged ? "，已标记" : "")
+              }
+              aria-current={currentIndex === j ? "step" : undefined}
+              className="relative h-10 px-0"
+              onClick={() => goToQuestion(j)}
+            >
+              {j + 1}
+              {flagged && (
+                <Bookmark className="absolute -top-1 -right-1 size-3.5 fill-amber-500 text-amber-500" />
+              )}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
   return (
     <>
-      <header>
-        <Button variant="outline" onClick={close}>
-          保存退出
-        </Button>
-        <Button
-          variant="outline"
-          className="desktop"
-          onClick={async () => {
-            if (await confirmAction("放弃后无法继续本次练习。", "放弃", true)) {
-              await mutateAndRefresh(api.dropRun(run.id));
-              localStorage.removeItem(key);
-              close();
-            }
-          }}
-        >
-          放弃
-        </Button>
-        <span className="grow desktop">{run.mode}练习</span>
-        <Button
-          variant="outline"
-          className="mobile"
-          onClick={() => setDrawerOpen(!drawer)}
-        >
-          答题卡
-        </Button>
-        <b className={time <= 300 ? "bad" : ""}>
-          {time === Infinity
-            ? "不限时"
-            : Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0")}
-        </b>
-        <Button disabled={submitting} onClick={() => submitAnswers()}>
-          {submissionFailed ? "重新提交" : "交卷"}
-        </Button>
+      <header className="quiz-header">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 sm:gap-4 min-[801px]:px-8">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="退出练习"
+            onClick={() => exitDialog.current?.showModal()}
+            disabled={submitting}
+          >
+            <ArrowLeft />
+            退出
+          </Button>
+          <div className="grow truncate border-l pl-4 desktop">
+            <strong>{course.name}</strong>
+            <span className="ml-3 text-sm text-muted-foreground">
+              {run.mode}练习
+            </span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mobile"
+            onClick={() => sheet.current?.showModal()}
+          >
+            <LayoutGrid className="max-[360px]:hidden" />
+            答题卡
+          </Button>
+          {time !== Infinity && (
+            <b
+              className={
+                "ml-auto flex items-center gap-1 text-sm tabular-nums " +
+                (time <= 300 ? "bad" : "")
+              }
+            >
+              <Clock3 size={16} />
+              {Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0")}
+            </b>
+          )}
+          {!last && (
+            <Button
+              variant="outline"
+              className="ml-auto"
+              disabled={submitting}
+              onClick={() => submitAnswers()}
+            >
+              {submitLabel}
+            </Button>
+          )}
+        </div>
       </header>
       <main className="quiz">
+        <div className="mobile min-w-0 items-center gap-2">
+          <strong className="truncate">{course.name}</strong>
+          <small className="shrink-0">{run.mode}练习</small>
+        </div>
         <Card className="stack">
-          {submissionFailed && <b className="bad">提交未确认，请重试。</b>}
+          {!saved && (
+            <p role="alert" className="bad">
+              本地保存失败，请勿关闭页面。
+            </p>
+          )}
+          {submissionFailed && (
+            <b className="bad" role="alert">
+              提交未确认，请重试。
+            </b>
+          )}
           {time <= 300 && (
             <b className="bad">
               {time <= 60 ? "剩余不足 1 分钟" : "剩余不超过 5 分钟"}
             </b>
           )}
           <div className="between">
-            <small className="badge">
-              第 {currentIndex + 1} / {total} 题　{prompt.kind} ·{" "}
-              {prompt.points} 分
-            </small>
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl tabular-nums">
+                {currentIndex + 1}
+                <span className="text-sm font-normal text-muted-foreground">
+                  {" "}
+                  / {total}
+                </span>
+              </h1>
+              <span className="badge">{prompt.kind}</span>
+              <small>{prompt.points} 分</small>
+            </div>
             <Button
-              variant="outline"
-              onClick={() => setFontSize(font === 21 ? 15 : font + 2)}
+              size="sm"
+              variant="ghost"
+              aria-pressed={marked}
+              onClick={() =>
+                saveDraft({ flags: toggle(draft.flags, currentIndex) })
+              }
             >
-              字号 {font}
+              <Bookmark
+                className={marked ? "fill-amber-500 text-amber-500" : ""}
+              />
+              {marked ? "取消标记" : "标记本题"}
             </Button>
           </div>
-          <progress aria-label="答题进度" max={total} value={answeredCount} />
-          <div className="stack" style={{ fontSize: font }}>
+          <div className="grid min-w-0 gap-3 text-[17px]">
             <MarkdownContent text={prompt.materialText} />
-            <MarkdownContent text={prompt.text} />
-            {prompt.order.map((k, j) => (
-              <Button
-                variant="outline"
-                disabled={locked}
-                key={k}
-                aria-pressed={currentAnswer.includes(String(k))}
-                className="choice h-auto w-full justify-start gap-3 whitespace-normal p-4 text-left text-[length:inherit] aria-pressed:border-primary aria-pressed:bg-muted"
-                onClick={() => selectOption(k)}
-              >
-                <b>{letter(j)}</b>
-                <MarkdownContent text={prompt.options[k]} />
-              </Button>
-            ))}
-            {Array.from({ length: prompt.blanks }, (_, j) => (
-              <Input
-                disabled={locked}
-                key={j}
-                placeholder={"第 " + (j + 1) + " 空"}
-                value={currentAnswer[j] || ""}
-                onChange={(e) =>
-                  updateAnswer(
-                    Array.from({ length: prompt.blanks }, (_, l) =>
-                      l === j ? e.target.value : currentAnswer[l] || "",
-                    ),
-                  )
-                }
-              />
-            ))}
-            {prompt.kind === "简答" && (
-              <>
-                <Textarea
-                  rows={9}
-                  disabled={locked}
-                  placeholder="输入答案，支持 Markdown"
-                  value={currentAnswer[0] || ""}
-                  onChange={(e) => updateAnswer([e.target.value])}
-                />
-                <details>
-                  <summary>预览</summary>
-                  <MarkdownContent text={currentAnswer[0]} />
-                </details>
-              </>
-            )}
+            <div className="mb-2">
+              <MarkdownContent text={prompt.text} />
+            </div>
+            <AnswerFields
+              prompt={prompt}
+              currentAnswer={currentAnswer}
+              updateAnswer={updateAnswer}
+              locked={locked}
+            />
           </div>
-          <div className="between mt-5">
+
+          <div className="flex flex-wrap items-center gap-2 border-t pt-5">
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              disabled={locked || !answered(item)}
+              onClick={() => updateAnswer([])}
+            >
+              <Eraser />
+              清空
+            </Button>
             <Button
               variant="outline"
               disabled={!currentIndex}
               onClick={() => goToQuestion(currentIndex - 1)}
             >
+              <ChevronLeft />
               上一题
             </Button>
-            <Button
-              variant="outline"
-              onClick={() =>
-                saveDraft({ flags: toggle(draft.flags, currentIndex) })
-              }
-            >
-              {draft.flags.includes(currentIndex) ? "取消标记" : "标记本题"}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={locked}
-              onClick={() => updateAnswer([])}
-            >
-              清空
-            </Button>
-            <Button
-              variant="default"
-              disabled={currentIndex === total - 1}
-              onClick={() => goToQuestion(currentIndex + 1)}
-            >
-              下一题
-            </Button>
-          </div>
-          <small>{saved ? "已保存到本地" : "本地保存失败，请勿关闭页面"}</small>
-        </Card>
-        <aside className={drawer ? "open" : ""}>
-          <div className="between">
-            <h2>答题卡</h2>
-            <Button
-              variant="outline"
-              className="mobile"
-              onClick={() => setDrawerOpen(false)}
-            >
-              关闭
-            </Button>
-          </div>
-          <progress value={answeredCount} max={total} />
-          <small>
-            已答 {answeredCount}　未答 {total - answeredCount}　标记{" "}
-            {draft.flags.length}
-          </small>
-          <div className="grid grid-cols-5 gap-1 mt-4">
-            {run.items.map((x, j) => (
-              <Button
-                key={j}
-                variant={
-                  currentIndex === j
-                    ? "default"
-                    : answered(x)
-                      ? "secondary"
-                      : "outline"
-                }
-                className={draft.flags.includes(j) ? "flag px-0" : "px-0"}
-                onClick={() => goToQuestion(j)}
-              >
-                {j + 1}
+            {last ? (
+              <Button disabled={submitting} onClick={() => submitAnswers()}>
+                {submitLabel}
               </Button>
-            ))}
+            ) : (
+              <Button onClick={() => goToQuestion(currentIndex + 1)}>
+                下一题
+                <ChevronRight />
+              </Button>
+            )}
           </div>
-        </aside>
+        </Card>
+        <aside>{answerSheet}</aside>
       </main>
+      <dialog ref={sheet} className="modal" aria-label="答题卡">
+        {answerSheet}
+        <Button
+          className="mt-5 w-full"
+          variant="outline"
+          onClick={() => sheet.current?.close()}
+        >
+          返回答题
+        </Button>
+      </dialog>
+      <dialog ref={exitDialog} className="modal" aria-label="退出练习">
+        <div className="stack">
+          <div className="between">
+            <h2>退出练习</h2>
+            <Button
+              aria-label="关闭"
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => exitDialog.current?.close()}
+            >
+              <X />
+            </Button>
+          </div>
+          {!saved && (
+            <p className="bad">草稿保存失败，退出将丢失未保存的答案。</p>
+          )}
+          {!!run.deadline && <p>退出后仍会继续计时。</p>}
+          <Button onClick={close}>{saved ? "保存退出" : "仍然退出"}</Button>
+          <Button
+            variant="ghost"
+            className="text-destructive"
+            onClick={async () => {
+              exitDialog.current?.close();
+              if (
+                await confirmAction("放弃后无法继续本次练习。", "放弃", true)
+              ) {
+                await mutateAndRefresh(api.dropRun(run.id));
+                localStorage.removeItem(key);
+                close();
+              }
+            }}
+          >
+            放弃本次练习
+          </Button>
+        </div>
+      </dialog>
     </>
   );
 }

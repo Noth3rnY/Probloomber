@@ -159,10 +159,13 @@ export function QuestionBank(props: PageProps) {
         {list.map((record) => (
           <div className="between line" key={record.id}>
             <div className="grow">
-              <small>
-                #{record.id} · {record.body.kind} ·{" "}
-                {nodes.find((n) => n.id === record.topic)?.name} ·{" "}
-                {record.body.difficulty} ·{" "}
+              <small className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>#{record.id}</span>
+                <span>{record.body.kind}</span>
+                <strong>
+                  {nodes.find((n) => n.id === record.topic)?.name}
+                </strong>
+                <span>难度系数 {record.body.difficulty}</span>
                 <span
                   className={
                     record.off

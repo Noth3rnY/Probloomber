@@ -188,7 +188,7 @@ export function QuestionEditor({
               保存并引用
             </Button>
           </details>
-          {field("text", "题干 · Markdown")}
+          {field("text", "题干（Markdown）")}
           <Upload
             done={(url) =>
               updateContent({ text: content.text + "\n![插图](" + url + ")" })

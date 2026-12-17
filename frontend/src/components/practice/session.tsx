@@ -6,7 +6,7 @@ import * as api from "../../api";
 import { Report } from "./report";
 import { Quiz } from "./quiz";
 export function PracticeSession(
-  props: PageProps & { id: number; close: () => void },
+  props: PageProps & { id: number; questionId: number; close: () => void },
 ) {
   const [session, setSession] = useState<
     api.ActivePractice | api.PracticeReport | null

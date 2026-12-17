@@ -26,11 +26,20 @@ const { chromium } = require("playwright");
   try {
     await login("student02");
     await page.getByText("学习首页").first().waitFor();
-    await page.waitForTimeout(1700);
+    await click("我的课程");
+    await click("进入数据结构");
 
     await click("开始练习");
     if (await page.getByText("已有进行中的练习").count())
       throw Error("存在未完成的练习，请保留并先完成该练习");
+    await page.getByRole("button", { name: "开始智能练习" }).waitFor();
+    if (await page.getByRole("combobox").count())
+      throw Error("默认练习不应显示表单");
+    await click("专项练习");
+    await page.getByPlaceholder("搜索章节或知识点").fill("顺序表");
+    await click("顺序表");
+    await click("智能练习");
+    await click("调整设置");
     await click("单选");
     await page.getByRole("combobox", { name: "题量" }).click();
     await page.getByRole("option", { name: "1 道", exact: true }).click();
@@ -47,7 +56,7 @@ const { chromium } = require("playwright");
     await page.getByText("继续下一题").waitFor();
     console.log((await page.locator("body").innerText()).slice(0, 240));
     await click("返回");
-    await click("学习诊断");
+    await page.getByRole("link", { name: "学习诊断" }).click();
     await page.getByText("知识点矩阵").waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
@@ -59,7 +68,9 @@ const { chromium } = require("playwright");
     await page.getByTitle("退出登录").click();
     await page.getByLabel("用户名").waitFor();
     await login("teacher1");
-    await click("练习批改");
+    await click("课程管理");
+    await click("进入数据结构");
+    await page.getByRole("link", { name: "练习批改" }).click();
     await page
       .locator("[data-slot=card] button")
       .filter({ hasText: "待批改" })
@@ -70,7 +81,7 @@ const { chromium } = require("playwright");
       page.waitForResponse((r) => r.url().includes("/api/rate/") && r.ok()),
       click("保存评分"),
     ]);
-    await click("题库管理");
+    await page.getByRole("link", { name: "题库管理" }).click();
     await click("新增题目");
     await page.getByText("预览", { exact: true }).waitFor();
     console.log("PASS");

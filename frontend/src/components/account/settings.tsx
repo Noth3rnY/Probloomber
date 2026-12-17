@@ -2,13 +2,13 @@ import { notice } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { Input } from "../ui/input";
-import { PageProps } from "../../lib/dashboard";
+import { WorkspaceProps } from "../../lib/dashboard";
 import { Fragment, useState } from "react";
 import { Theme } from "../layout/identity";
 import { formatTime } from "../../lib/display";
 import { Upload } from "../ui";
 import * as api from "../../api";
-export function SettingsPage({ dashboard, mutateAndRefresh }: PageProps) {
+export function SettingsPage({ dashboard, mutateAndRefresh }: WorkspaceProps) {
   const [profile, setProfile] = useState({
     ...dashboard.me,
     old: "",
@@ -22,10 +22,14 @@ export function SettingsPage({ dashboard, mutateAndRefresh }: PageProps) {
         ) : (
           <span className="avatar">{profile.name.slice(0, 1)}</span>
         )}
-        <h2>{profile.name}</h2>
-        <small>
-          {profile.login} · {profile.role} · 上次登录 {formatTime(profile.last)}
-        </small>
+        <h2 className="row">
+          {profile.name}
+          <span className="badge">{profile.role}</span>
+        </h2>
+        <div className="grid gap-1">
+          <small>账号　{profile.login}</small>
+          <small>上次登录　{formatTime(profile.last)}</small>
+        </div>
         <Upload done={(avatar) => setProfile({ ...profile, avatar })} />
         <h3>外观主题</h3>
         <Theme />

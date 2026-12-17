@@ -34,17 +34,22 @@ const colors = [
 export function Trend({
   data,
   title,
+  period,
 }: {
   data: { name: string; 百分比: number }[];
   title: string;
+  period?: string;
 }) {
   const gradient = useId();
   return (
     <Card className="trend">
-      <h2>
-        <ChartSpline />
-        {title}
-      </h2>
+      <div className="between">
+        <h2>
+          <ChartSpline />
+          {title}
+        </h2>
+        {period && <small>{period}</small>}
+      </div>
       {!data.length ? (
         <p className="empty">暂无趋势数据</p>
       ) : (
@@ -87,7 +92,7 @@ export function Trend({
   );
 }
 export function Analytics(props: PageProps) {
-  const { dashboard, course, isTeacher, navigate, compact } = props;
+  const { dashboard, course, isTeacher, startPractice, compact } = props;
   const [room, setRoom] = useState(0),
     [uid, setStudent] = useState(0),
     [days, setDays] = useState(30),
@@ -189,7 +194,8 @@ export function Analytics(props: PageProps) {
       <div className="split">
         <Trend
           data={trend}
-          title={"练习正确率" + (compact ? " · 近 30 天" : "")}
+          title="练习正确率"
+          period={compact ? "近 30 天" : undefined}
         />
         <Card className="weak">
           <h2>
@@ -201,19 +207,20 @@ export function Analytics(props: PageProps) {
           )}
           {weakTopics.slice(0, compact ? 4 : undefined).map((n) => (
             <div key={n.id} className="line between">
-              <div>
-                <b>{n.name}</b>　
-                <span className="chip">{formatPercent(n.mastery)}</span>
-                <br />
-                <small>
-                  {n.attemptCount} 次 · {formatTime(n.last)}
+              <div className="grid gap-1">
+                <div className="row">
+                  <b>{n.name}</b>
+                  <span className="chip">{formatPercent(n.mastery)}</span>
+                </div>
+                <small className="flex flex-wrap gap-x-4">
+                  <span>练习 {n.attemptCount} 次</span>
+                  <time title={formatTime(n.last)}>
+                    最近练习 {day(n.last!)}
+                  </time>
                 </small>
               </div>
               {!isTeacher && (
-                <Button
-                  variant="outline"
-                  onClick={() => navigate("开始练习", course.id, n.id)}
-                >
+                <Button variant="outline" onClick={() => startPractice(n.id)}>
                   专项练习
                 </Button>
               )}
@@ -321,11 +328,14 @@ export function Analytics(props: PageProps) {
                         }}
                         onClick={() => setTopic(n.id)}
                       >
-                        {n.name} · {formatPercent(n.mastery)}
-                        <br />
-                        <small>
-                          {levels[level(n.mastery)]} · {n.attemptCount} 次 ·
-                          正确率 {formatPercent(n.rate)}
+                        <span className="between">
+                          <strong>{n.name}</strong>
+                          <span>{formatPercent(n.mastery)}</span>
+                        </span>
+                        <small className="between mt-1">
+                          <span>{levels[level(n.mastery)]}</span>
+                          <span>{n.attemptCount} 次</span>
+                          <span>正确率 {formatPercent(n.rate)}</span>
                         </small>
                       </Button>
                     ))}
@@ -375,7 +385,7 @@ export function Analytics(props: PageProps) {
                   return (
                     <span
                       key={i}
-                      title={day(t) + " · " + n + " 题"}
+                      title={day(t) + " 练习了 " + n + " 题"}
                       className="size-5 rounded-sm"
                       style={{
                         background: n ? "var(--primary)" : "var(--border)",
@@ -391,22 +401,33 @@ export function Analytics(props: PageProps) {
       )}
       {isTeacher && (
         <Card>
-          <h2>题目分析 · 按正确率升序</h2>
+          <div className="between">
+            <h2>题目分析</h2>
+            <small>按正确率升序</small>
+          </div>
           {questionStats.slice(0, compact ? 5 : undefined).map((q) => (
             <details key={q.id} className="line">
               <summary>
-                #{q.id} · {q.body.text.slice(0, 40)} · {q.attemptCount} 次 ·
-                正确率 {formatPercent(q.rate)}
+                <small>#{q.id}</small>
+                <span className="grow">{q.body.text.slice(0, 40)}</span>
+                <small>作答 {q.attemptCount} 次</small>
+                <strong>正确率 {formatPercent(q.rate)}</strong>
               </summary>
-              预估难度 {q.body.difficulty} · 实际得分率 {formatPercent(q.score)}
+              <div className="between py-2">
+                <span>预估难度 {q.body.difficulty}</span>
+                <span>实际得分率 {formatPercent(q.score)}</span>
+              </div>
               {q.body.options.map((o, i) => (
-                <p key={i}>
-                  {o} ·{" "}
-                  {
-                    q.attempts.filter((a) => a.value?.includes(String(i)))
-                      .length
-                  }{" "}
-                  次
+                <p key={i} className="between">
+                  <span>{o}</span>
+                  <small>
+                    选择
+                    {
+                      q.attempts.filter((a) => a.value?.includes(String(i)))
+                        .length
+                    }{" "}
+                    次
+                  </small>
                 </p>
               ))}
             </details>
@@ -420,8 +441,12 @@ export function Analytics(props: PageProps) {
             .filter((a) => a.score < a.points)
             .map((a) => (
               <div className="between line" key={a.id}>
-                #{a.qid} · {a.kind} · {a.score} / {a.points}
-                <Button variant="outline" onClick={() => props.openRun(a.run)}>
+                <small>#{a.qid}</small>
+                <b className="grow">{a.kind}</b>
+                <span>
+                  得分 {a.score} / {a.points}
+                </span>
+                <Button variant="outline" onClick={() => props.openRun(a.run,a.qid)}>
                   查看解析
                 </Button>
               </div>

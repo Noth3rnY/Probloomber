@@ -16,11 +16,11 @@ import { Card } from "../ui/card";
 import { Input } from "../ui/input";
 import { Tabs } from "../ui";
 import { confirmAction, showDialog } from "../ui/dialog";
-import { PageProps } from "../../lib/dashboard";
+import { WorkspaceProps } from "../../lib/dashboard";
 import { ResourceActions } from "./resource-actions";
 import * as api from "../../api";
 
-export function Classrooms(props: PageProps & { roomId: number }) {
+export function Classrooms(props: WorkspaceProps & { roomId: number }) {
   const {
     dashboard: { rooms, links, members, courses },
     isTeacher,
@@ -112,13 +112,12 @@ function ClassroomPage({
   props,
 }: {
   room: api.Classroom;
-  props: PageProps;
+  props: WorkspaceProps;
 }) {
   const {
     dashboard: { courses, links, members, users },
     isTeacher,
     mutateAndRefresh,
-    navigate,
   } = props;
   const [tab, setTab] = useState("班级课程"),
     [query, setQuery] = useState(""),
@@ -191,10 +190,13 @@ function ClassroomPage({
                 )}
                 <button
                   className="course-name grow"
-                  onClick={() => navigate("课程详情", c.id)}
+                  onClick={() =>
+                    (location.hash =
+                      "classrooms/" + room.id + "/courses/" + c.id)
+                  }
                 >
                   {c.name}
-                  {c.off ? " · 已归档" : ""}
+                  {c.off && <span className="chip">已归档</span>}
                   <ChevronRight size={15} />
                 </button>
                 {isTeacher && (
@@ -273,7 +275,9 @@ function ClassroomPage({
           </Card>
           <Card className="room-panel">
             <div className="between">
-              <h2>班级成员 · {students.length}</h2>
+              <h2 className="row">
+                班级成员<small>{students.length} 人</small>
+              </h2>
               <label className="search">
                 <Search size={16} />
                 <Input

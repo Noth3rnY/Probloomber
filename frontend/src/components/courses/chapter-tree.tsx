@@ -4,7 +4,7 @@ import { PageProps } from "../../lib/dashboard";
 import { ResourceActions } from "./resource-actions";
 import { formatPercent } from "../../lib/display";
 export function ChapterTree(props: PageProps) {
-  const { dashboard, course, isTeacher, navigate } = props,
+  const { dashboard, course, isTeacher, startPractice } = props,
     nodes = dashboard.nodes.filter(
       (node) => node.course === course.id && (isTeacher || !node.off),
     );
@@ -51,15 +51,16 @@ export function ChapterTree(props: PageProps) {
                         />
                       ) : (
                         <>
-                          <small>
-                            {attempts.length} 次 ·{" "}
-                            {formatPercent(attempts.at(-1)?.trace?.after)}
+                          <small className="row">
+                            <span>已练 {attempts.length} 次</span>
+                            <span>
+                              掌握度{" "}
+                              {formatPercent(attempts.at(-1)?.trace?.after)}
+                            </span>
                           </small>
                           <Button
                             variant="outline"
-                            onClick={() =>
-                              navigate("开始练习", course.id, node.id)
-                            }
+                            onClick={() => startPractice(node.id)}
                           >
                             专项练习
                           </Button>

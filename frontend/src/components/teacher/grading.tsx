@@ -75,8 +75,11 @@ export function Grading({ dashboard, course, refresh }: PageProps) {
                       {summary.score == null ? "待批改" : summary.score + " 分"}
                     </span>
                   </span>
-                  <small>
-                    {summary.kind} #{summary.qid} · {formatTime(run.end)}
+                  <small className="between">
+                    <span>
+                      {summary.kind} #{summary.qid}
+                    </span>
+                    <time>{formatTime(run.end)}</time>
                   </small>
                 </Button>
               );

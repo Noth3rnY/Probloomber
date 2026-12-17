@@ -3,7 +3,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import { showDialog, confirmAction } from "../ui/dialog";
-import { PageProps } from "../../lib/dashboard";
+import { PageProps, WorkspaceProps } from "../../lib/dashboard";
 import * as api from "../../api";
 
 export function ResourceActions({
@@ -12,7 +12,7 @@ export function ResourceActions({
   kind,
   parent = 0,
 }: {
-  props: PageProps;
+  props: WorkspaceProps & Partial<Pick<PageProps, "course">>;
   resource: {
     id: number;
     name: string;
@@ -119,8 +119,8 @@ export function ResourceActions({
             await mutateAndRefresh(
               api.action({ action: "delete", kind, id: resource.id }),
             );
-            if (kind === "room") props.navigate("我的班级");
-            if (kind === "course") props.navigate("课程管理", 0);
+            if (kind === "room") location.replace("#classrooms");
+            if (kind === "course") location.replace("#courses");
           }
         }}
       >

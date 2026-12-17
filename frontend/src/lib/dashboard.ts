@@ -18,18 +18,21 @@ export async function unwrap<R extends ApiResponse>(
   return data as ResponseData<R>;
 }
 
-export interface PageProps {
+export interface WorkspaceProps {
   dashboard: api.Dashboard;
-  course: api.CourseInfo;
-  topic: number;
   compact?: boolean;
   isTeacher: boolean;
   refresh: () => Promise<void>;
   mutateAndRefresh: <R extends ApiResponse>(
     request: Promise<R>,
   ) => Promise<ResponseData<R>>;
-  openRun: (runId: number) => void;
-  navigate: (destination: string, courseId?: number, topic?: number) => void;
+}
+export interface PageProps extends WorkspaceProps {
+  course: api.CourseInfo;
+  roomId: number;
+  topic: number;
+  startPractice: (topic?: number) => void;
+  openRun: (runId: number, questionId?: number) => void;
 }
 
 // 学生的题库摘要只有标识和归属，教师响应才包含可编辑内容。
